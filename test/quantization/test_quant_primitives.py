@@ -10,6 +10,7 @@ import unittest
 
 import torch
 
+from torchao.quantization import Float8Tensor
 from torchao.quantization.granularity import PerRow
 from torchao.quantization.quant_primitives import (
     MappingType,
@@ -26,6 +27,7 @@ from torchao.quantization.quant_primitives import (
     dequantize_affine,
     quantize_affine,
 )
+from torchao.quantization.quantize_.common import KernelPreference
 
 # TODO: remove test for utils?
 from torchao.quantization.utils import (
@@ -892,6 +894,15 @@ class TestQuantPrimitives(unittest.TestCase):
             qdata_reshaped * scale_row_expanded * scale_col_expanded
         ).reshape(input.shape)
         self.assertFalse(torch.isnan(reconstructed).any())
+
+    def test_float8_zero_row_round_trip(self):
+        hp_tensor = torch.tensor([[0.0, 0.0], [-1.0, 1.0]], device="cpu")
+
+        quantized = Float8Tensor.from_hp(
+            hp_tensor, kernel_preference=KernelPreference.TORCH
+        )
+
+        torch.testing.assert_close(quantized.dequantize(), hp_tensor, rtol=0, atol=0)
 
     def test_float8_blockwise_scaling(self):
         M, K = 512, 1024

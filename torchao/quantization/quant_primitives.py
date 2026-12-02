@@ -2229,9 +2229,12 @@ def _choose_scale_float8(
     )
     tensor_reshaped = tensor.view(shape_for_reduction)
     max_abs = tensor_reshaped.abs().amax(dim=reduction_dims, keepdim=True)
+    zero_block = max_abs == 0
     if hp_value_lb is not None or hp_value_ub is not None:
         max_abs = torch.clamp(max_abs, min=hp_value_lb, max=hp_value_ub)
-    scale = max_abs / quant_max
+        zero_block = zero_block & (max_abs == 0)
+    # A unit scale avoids division by zero for zero blocks without a scale floor.
+    scale = torch.where(zero_block, 1.0, max_abs / quant_max)
     # Reshape scale back to match the expected output shape
     # The scale tensor should have the same shape as the input divided by block_size
     output_shape = [
